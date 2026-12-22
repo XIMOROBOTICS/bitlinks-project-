@@ -11,7 +11,7 @@ const page = () => {
 
           <header className="relative z-10 mb-8">
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-purple-200">Get in touch</h1>
-            <p className="mt-2 max-w-2xl text-sm text-white/75">Questions, feedback, or a partnership idea? Send us a message and we'll get back within 1–2 business days.</p>
+            <p className="mt-2 max-w-2xl text-sm text-white/75">Questions, feedback, or a partnership idea? Send us a message and we&apos;ll get back within 1–2 business days.</p>
           </header>
 
           <div className="relative z-10 grid gap-8 md:grid-cols-2">

@@ -5,40 +5,51 @@ import React, { useState } from 'react'
 const Page = () => {
   const [url, setUrl] = useState('')
   const [short, setShort] = useState('')
-  const [generated, setGenerated] = useState(false)
   const [customSlug, setCustomSlug] = useState('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  function randSlug(len = 6) {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
-    let s = ''
-    for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)]
-    return s
-  }
-
-  const handleShorten = (e) => {
+  const handleShorten = async (e) => {
     e.preventDefault()
     setError('')
-    if (!url) {
-      setError('Please enter a URL')
+    setShort('')
+
+    let destination
+    try {
+      destination = new URL(url.trim())
+      if (!['http:', 'https:'].includes(destination.protocol)) throw new Error()
+    } catch {
+      setError('Enter a valid http or https URL')
       return
     }
 
-    let slug = ''
-    if (customSlug) {
-      const s = customSlug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '')
-      if (s.length < 3 || s.length > 30) {
-        setError('Custom text must be 3–30 characters using a-z, 0-9, - or _')
-        return
-      }
-      slug = s
-    } else {
-      slug = randSlug()
+    const slug = customSlug.trim().toLowerCase()
+    if (slug && !/^[a-z0-9_-]{3,30}$/.test(slug)) {
+      setError('Custom text must be 3–30 characters using a-z, 0-9, - or _')
+      return
     }
 
-    setShort(`https://bit.ly/${slug}`)
-    setCopied(false)
+    setLoading(true)
+    try {
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: destination.href, slug: slug || undefined }),
+      })
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Could not create your short link.')
+      }
+
+      setShort(`${window.location.origin}/${result.slug}`)
+      setCopied(false)
+    } catch (requestError) {
+      setError(requestError.message || 'Could not create your short link. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleCopy = async () => {
@@ -47,8 +58,8 @@ const Page = () => {
       await navigator.clipboard.writeText(short)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    } catch (e) {
-      // ignore
+    } catch {
+      setError('Clipboard access is unavailable. Copy the link manually.')
     }
   }
 
@@ -62,6 +73,8 @@ const Page = () => {
           <form onSubmit={handleShorten} className='mt-6 flex flex-col gap-3'>
             <label className='text-sm font-medium'>Enter your URL</label>
             <input
+              type='url'
+              required
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder='https://example.com/very/long/link'
@@ -81,17 +94,18 @@ const Page = () => {
             <div className='mt-2 flex gap-3'>
               <button
                 type='submit'
+                disabled={loading}
                 className='inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_60px_-20px_rgba(99,102,241,0.25)] transition transform duration-250 hover:-translate-y-1 hover:scale-105'
               >
                 <svg xmlns='http://www.w3.org/2000/svg' className='h-4 w-4' fill='none' viewBox='0 0 24 24' stroke='currentColor' strokeWidth={2}>
                   <path strokeLinecap='round' strokeLinejoin='round' d='M5 12h14M12 5l7 7-7 7' />
                 </svg>
-                Shorten
+                {loading ? 'Creating…' : 'Shorten'}
               </button>
 
               <button
                 type='button'
-                onClick={() => { setUrl(''); setCustomSlug(''); setShort(''); setError('') }}
+                onClick={() => { setUrl(''); setCustomSlug(''); setShort(''); setError(''); setCopied(false) }}
                 className='inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/16'
               >
                 Clear
@@ -103,7 +117,7 @@ const Page = () => {
             <div className='mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
               <div className='rounded-lg bg-white/6 px-4 py-3 text-sm text-white/90 break-all'>{short}</div>
               <div className='flex items-center gap-3'>
-                <button onClick={handleCopy} className='inline-flex items-center gap-2 rounded-full bg-white/8 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/16'>
+                <button type='button' onClick={handleCopy} className='inline-flex items-center gap-2 rounded-full bg-white/8 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/16'>
                   {copied ? 'Copied' : 'Copy'}
                 </button>
                 <a href={short} target='_blank' rel='noreferrer' className='inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/16'>

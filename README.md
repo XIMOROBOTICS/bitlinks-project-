@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# BitLinks
 
-## Getting Started
+BitLinks is a Next.js URL shortener. It stores links in MongoDB and redirects
+short paths such as `https://your-domain.vercel.app/abc123` to their saved
+destination.
 
-First, run the development server:
+## Run locally
+
+Requirements: Node.js 20.9 or later, npm, and a MongoDB database.
+
+```bash
+npm install
+```
+
+Copy `.env.example` to `.env.local` and set `MONGODB_URI` there. In
+PowerShell, use `Copy-Item .env.example .env.local`. Then start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app uses the `bitlinks` database and creates a unique index on the `url`
+collection's `shorturl` field when the first link is created.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Import this repository into Vercel. The repository root is the Next.js
+   project root; keep the Vercel Root Directory set to `.`.
+2. Add `MONGODB_URI` under **Project Settings → Environment Variables** for
+   Production (and Preview/Development if needed).
+3. Ensure your MongoDB provider permits connections from your Vercel
+   deployment, using the provider's recommended network access configuration.
+4. Deploy. Vercel detects Next.js automatically; no custom build command or
+   `vercel.json` is required.
 
-## Learn More
+The app can build without `MONGODB_URI`, but link creation and redirects return
+a clear configuration error until the variable is set.
 
-To learn more about Next.js, take a look at the following resources:
+## API
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`POST /api/generate` accepts JSON containing a destination `url` and an
+optional custom `slug`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```json
+{ "url": "https://example.com/article", "slug": "my-article" }
+```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Only HTTP and HTTPS destinations are accepted. Generated and custom slugs are
+unique; a duplicate custom slug returns `409`.
